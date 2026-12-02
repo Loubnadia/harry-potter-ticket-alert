@@ -35,7 +35,9 @@ def check_tickets():
         page = browser.new_page()
 
         page.goto(URL, timeout=60000)
-        page.wait_for_timeout(10000)
+        page.wait_for_timeout(60000)
+        print("Visible text:", page.locator("body").inner_text())
+        print("Number of frames:", len(page.frames))
 
         page.screenshot(path="booking-page.png", full_page=True)
 
