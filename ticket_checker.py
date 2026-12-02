@@ -13,10 +13,10 @@ def send_email(subject, body):
     msg.set_content(body)
 
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
-        smtp.login(
-            os.environ["GMAIL_USER"],
-            os.environ["GMAIL_APP_PASSWORD"]
-        )
+smtp.login(
+    os.environ["GMAIL_USER"].replace("\u200b", "").strip(),
+    os.environ["GMAIL_APP_PASSWORD"].replace("\u200b", "").replace(" ", "").strip()
+)
         smtp.send_message(msg)
 
 def check_tickets():
