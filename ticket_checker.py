@@ -4,7 +4,7 @@ import smtplib
 from email.message import EmailMessage
 from playwright.sync_api import sync_playwright
 
-HOME_URL = "https://www.wbstudiotour.co.uk/tickets/"
+HOME_URL = "https://www.wbstudiotour.co.uk/de/tickets/"
 BOOKING_URL = "https://book.wbstudiotour.com/visit?language_id=1"
 
 
