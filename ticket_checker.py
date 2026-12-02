@@ -5,19 +5,29 @@ from playwright.sync_api import sync_playwright
 
 URL = "https://book.wbstudiotour.com/visit?language_id=1"
 
+
+def clean(value):
+    return value.replace("\u200b", "").replace("\ufeff", "").strip()
+
+
 def send_email(subject, body):
+    user = clean(os.environ["GMAIL_USER"])
+    password = clean(os.environ["GMAIL_APP_PASSWORD"])
+    password = "".join(password.split())
+    recipient = clean(os.environ["NOTIFY_EMAIL"])
+
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = os.environ["GMAIL_USER"]
-    msg["To"] = os.environ["NOTIFY_EMAIL"]
+    msg["From"] = user
+    msg["To"] = recipient
     msg.set_content(body)
 
     with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
-smtp.login(
-    os.environ["GMAIL_USER"].replace("\u200b", "").strip(),
-    os.environ["GMAIL_APP_PASSWORD"].replace("\u200b", "").replace(" ", "").strip()
-)
+        smtp.login(user, password)
         smtp.send_message(msg)
+
+    print("Email sent successfully!")
+
 
 def check_tickets():
     with sync_playwright() as p:
@@ -30,10 +40,9 @@ def check_tickets():
         page.screenshot(path="booking-page.png", full_page=True)
 
         print("Page title:", page.title())
-        print("Page URL:", page.url())
-        print(page.locator("body").inner_text())
 
         browser.close()
+
 
 if __name__ == "__main__":
     send_email(
@@ -41,3 +50,4 @@ if __name__ == "__main__":
         "Der E-Mail-Versand deines Ticket-Bots funktioniert!"
     )
     check_tickets()
+
