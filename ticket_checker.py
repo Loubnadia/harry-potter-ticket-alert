@@ -1,11 +1,9 @@
 import os
-import re
 import smtplib
 from email.message import EmailMessage
 from playwright.sync_api import sync_playwright
 
 HOME_URL = "https://www.wbstudiotour.co.uk/de/tickets/"
-BOOKING_URL = "https://book.wbstudiotour.com/visit?language_id=1"
 
 
 def clean(value):
@@ -41,57 +39,75 @@ def check_tickets():
         page = context.new_page()
 
         try:
-            print("Opening official website...")
-            page.goto(HOME_URL, timeout=60000)
-            page.wait_for_timeout(5000)
+            print("STEP 1: Opening official ticket website", flush=True)
 
-            # Accept cookies if necessary
-            for label in ["Accept All Cookies", "Accept All", "Accept all"]:
-                button = page.get_by_role(
+            page.goto(
+                HOME_URL,
+                wait_until="domcontentloaded",
+                timeout=60000
+            )
+
+            for label in [
+                "Accept All Cookies",
+                "Accept All",
+                "Alle akzeptieren",
+                "Alle Cookies akzeptieren"
+            ]:
+                cookie = page.get_by_role(
                     "button", name=label, exact=True
                 )
-                if button.count() and button.first.is_visible():
-                    button.first.click()
+                if cookie.count() and cookie.first.is_visible():
+                    cookie.first.click()
                     break
 
-            print("Looking for Studio Tour booking link...")
+            print("STEP 2: Finding Studio Tour Book Now", flush=True)
 
-            booking_link = page.locator(
-                'a[href*="book.wbstudiotour.com/visit"]'
-            ).filter(has_text=re.compile("Book Now", re.I))
+            book_now = page.locator(
+                'a[href*="event_type_id=2"][href*="site_id=1"]'
+            ).filter(has_text="Book Now").first
 
-            if booking_link.count() == 0:
-                raise RuntimeError("Studio Tour booking link not found")
+            book_now.wait_for(
+                state="visible",
+                timeout=60000
+            )
 
-            booking_link.first.scroll_into_view_if_needed()
+            book_now.scroll_into_view_if_needed()
 
-            booking_link.first.click()
-            page.wait_for_timeout(5000)
+            print("STEP 3: Opening new booking tab", flush=True)
 
-            # Detect newly opened booking tab
-            for tab in context.pages:
-                if "book.wbstudiotour.com" in tab.url:
-                    page = tab
-                    break
+            with page.expect_popup(timeout=60000) as popup:
+                book_now.click()
 
-            print("Waiting for ticket selection or queue...")
+            page = popup.value
 
-            # Allow the normal loading process and queue
+            print("STEP 4: Waiting for ticket selection", flush=True)
+
             page.get_by_text(
-                "Select Your Tickets", exact=True
+                "Select Your Tickets",
+                exact=True
             ).wait_for(
                 state="visible",
                 timeout=480000
             )
 
-            print("Ticket selection loaded successfully")
+            print("SUCCESS: Ticket selection reached", flush=True)
 
-            # Find the adult ticket row
+            page.screenshot(
+                path="booking-page.png",
+                full_page=True
+            )
+
+            print("STEP 5: Finding Adult ticket controls", flush=True)
+
             adult = page.get_by_text(
-                "Adult", exact=True
+                "Adult",
+                exact=True
             ).first
 
-            adult.wait_for(state="visible", timeout=30000)
+            adult.wait_for(
+                state="visible",
+                timeout=30000
+            )
 
             row = adult.locator(
                 "xpath=ancestor::*[count(.//button)=2][1]"
@@ -100,22 +116,27 @@ def check_tickets():
             buttons = row.locator("button")
 
             if buttons.count() != 2:
-                raise RuntimeError("Adult ticket controls not identified")
+                raise RuntimeError(
+                    "Adult ticket controls not identified"
+                )
 
-            # Increase adult quantity to two
             plus = buttons.nth(1)
+
             plus.click()
             page.wait_for_timeout(1000)
             plus.click()
             page.wait_for_timeout(2000)
 
-            print("Adult ticket controls clicked twice")
+            print("STEP 6: Adult plus clicked twice", flush=True)
 
             page.get_by_role(
-                "button", name="Continue", exact=True
+                "button",
+                name="Continue",
+                exact=True
             ).click(timeout=30000)
 
-            print("Waiting for calendar...")
+            print("STEP 7: Waiting for calendar", flush=True)
+
             page.wait_for_timeout(20000)
 
             page.screenshot(
@@ -123,16 +144,22 @@ def check_tickets():
                 full_page=True
             )
 
-            print("Calendar diagnostic screenshot saved")
+            print("Calendar diagnostic saved", flush=True)
 
         except Exception as error:
-            page.screenshot(
-                path="booking-page.png",
-                full_page=True
+            print(
+                "ERROR TYPE:", type(error).__name__,
+                flush=True
             )
-            print("Diagnostic error type:", type(error).__name__)
+
+            if not page.is_closed():
+                page.screenshot(
+                    path="booking-page.png",
+                    full_page=True
+                )
+
             raise RuntimeError(
-                "Booking navigation failed. Check screenshot."
+                "Navigation failed. Check last completed step."
             ) from None
 
         finally:
